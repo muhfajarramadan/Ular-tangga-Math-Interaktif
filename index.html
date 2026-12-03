@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Equation Climb: PLSV Snakes & Ladders</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Space Grotesk, Plus Jakarta Sans, JetBrains Mono (untuk notasi matematika yang jelas) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================
+       TEMA LUAR ANGKASA & TIPOGRAFI KHUSUS GIM
+       ========================================= */
+    :root {
+      --bg-deep: #060b19;
+      --bg-nebula: #130f2e;
+      --accent-cyan: #22d3ee;
+      --accent-gold: #fbbf24;
+      --accent-purple: #a855f7;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: radial-gradient(circle at 15% 15%, rgba(88, 28, 135, 0.35), transparent 40%),
+                  radial-gradient(circle at 85% 25%, rgba(6, 182, 212, 0.22), transparent 45%),
+                  radial-gradient(circle at 50% 90%, rgba(30, 58, 138, 0.35), transparent 50%),
+                  linear-gradient(160deg, #060b19 0%, #0d132b 50%, #140f2d 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .font-math {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Latar bintang halus (tidak mengganggu bacaan) */
+    .starfield {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 20%, rgba(255, 255, 255, 0.7), transparent),
+        radial-gradient(1px 1px at 28% 72%, rgba(34, 211, 238, 0.6), transparent),
+        radial-gradient(1.5px 1.5px at 45% 14%, rgba(251, 191, 36, 0.7), transparent),
+        radial-gradient(1px 1px at 67% 38%, rgba(255, 255, 255, 0.5), transparent),
+        radial-gradient(2px 2px at 84% 18%, rgba(168, 85, 247, 0.7), transparent),
+        radial-gradient(1px 1px at 92% 65%, rgba(255, 255, 255, 0.6), transparent),
+        radial-gradient(1.5px 1.5px at 18% 88%, rgba(251, 191, 36, 0.5), transparent),
+        radial-gradient(1px 1px at 56% 82%, rgba(34, 211, 238, 0.5), transparent);
+      animation: twinkle 6s ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.45; }
+      100% { opacity: 0.9; }
+    }
+
+    /* Panel kaca kosmik */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
+    }
+
+    /* Tombol bergaya gim */
+    .btn-game {
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-game:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn-game:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.3);
+    }
+
+    /* Papan Ular Tangga 10x5 Proporsional */
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 10 / 5.5;
+      min-height: 290px;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      border: 2px solid rgba(34, 211, 238, 0.4);
+      box-shadow: 0 0 40px rgba(6, 182, 212, 0.18), inset 0 0 24px rgba(15, 23, 42, 0.8);
+      background: #0b132b;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      width: 100%;
+      height: 100%;
+    }
+
+    .board-cell {
+      position: relative;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 3px 4px;
+      user-select: none;
+      transition: background-color 0.25s ease;
+    }
+
+    /* Warna bergantian kotak bertema galaksi */
+    .cell-a { background: linear-gradient(135deg, rgba(30, 58, 138, 0.65), rgba(15, 23, 42, 0.85)); }
+    .cell-b { background: linear-gradient(135deg, rgba(88, 28, 135, 0.55), rgba(30, 27, 75, 0.85)); }
+    .cell-c { background: linear-gradient(135deg, rgba(14, 116, 144, 0.55), rgba(15, 23, 42, 0.85)); }
+    .cell-start {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.45), rgba(6, 78, 59, 0.85)) !important;
+      border-color: rgba(52, 211, 153, 0.6);
+    }
+    .cell-finish {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.55), rgba(146, 64, 14, 0.85)) !important;
+      border-color: rgba(251, 191, 36, 0.85);
+    }
+
+    .cell-highlight {
+      box-shadow: inset 0 0 18px rgba(251, 191, 36, 0.8);
+      border-color: #fbbf24 !important;
+    }
+
+    .cell-number {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.62rem, 1.15vw, 0.95rem);
+      line-height: 1;
+      color: #f8fafc;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      z-index: 3;
+    }
+
+    .cell-badge {
+      font-size: clamp(0.5rem, 0.8vw, 0.68rem);
+      font-weight: 700;
+      line-height: 1;
+      padding: 1px 3px;
+      border-radius: 4px;
+      z-index: 3;
+      align-self: flex-end;
+      white-space: nowrap;
+    }
+
+    /* Layer SVG ular & tangga di tengah, tidak menghalangi angka pojok */
+    .board-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Layer Pion */
+    .tokens-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .player-token {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: left 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  top 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: clamp(24px, 3.6vw, 42px);
+      height: clamp(24px, 3.6vw, 42px);
+      border-radius: 9999px;
+      font-size: clamp(0.95rem, 1.8vw, 1.45rem);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+      border: 2.5px solid #ffffff;
+    }
+
+    .token-slide {
+      transition: left 0.75s ease-in-out, top 0.75s ease-in-out !important;
+    }
+
+    .token-active-ring {
+      animation: pulseRing 1.5s infinite;
+    }
+
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.8), 0 4px 12px rgba(0,0,0,0.6); }
+      70% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0), 0 4px 12px rgba(0,0,0,0.6); }
+      100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0), 0 4px 12px rgba(0,0,0,0.6); }
+    }
+
+    /* Dadu Animasi */
+    .dice-box {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #ffffff, #dbeafe);
+      box-shadow: 0 8px 20px rgba(6, 182, 212, 0.35), inset 0 -4px 8px rgba(148, 163, 184, 0.5);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 10px;
+      gap: 4px;
+      border: 2px solid #38bdf8;
+    }
+
+    .dice-dot {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background: #0f172a;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.1s, transform 0.1s;
+    }
+    .dice-dot.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .dice-rolling {
+      animation: diceShake 0.14s infinite;
+    }
+    @keyframes diceShake {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-14deg) scale(1.08); }
+      50% { transform: rotate(12deg) scale(0.95); }
+      75% { transform: rotate(-10deg) scale(1.06); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.4); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.7); }
+
+    /* Confetti kemenangan */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      top: -12px;
+      z-index: 100;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      to {
+        transform: translateY(105vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body class="relative selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Latar Bintang -->
+  <div class="starfield" aria-hidden="true"></div>
+
+  <!-- Toast Notifikasi Non-Blocking -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Kontainer Utama -->
+  <div class="relative z-10 max-w-[1440px] mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-4">
+
+    <!-- ==================== HEADER / BAGIAN ATAS ==================== -->
+    <header class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Logo SVG Roket & Galaksi -->
+        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-600 to-purple-700 p-2 flex items-center justify-center shadow-lg shadow-cyan-500/25 shrink-0">
+          <svg viewBox="0 0 48 48" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M24 4C31 11 33 21 31 32L24 36L17 32C15 21 17 11 24 4Z" fill="#F8FAFC"/>
+            <circle cx="24" cy="18" r="4.5" fill="#06B6D4" stroke="#1E3A8A" stroke-width="2"/>
+            <path d="M17 26L10 33L16 34L17 26Z" fill="#FBBF24"/>
+            <path d="M31 26L38 33L32 34L31 26Z" fill="#FBBF24"/>
+            <path d="M20 35L24 44L28 35H20Z" fill="#F97316"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="header-title" class="font-display font-bold text-lg sm:text-xl md:text-2xl bg-gradient-to-r from-cyan-300 via-white to-amber-300 bg-clip-text text-transparent truncate">
+              Equation Climb: Misi PLSV
+            </h1>
+            <span id="header-level-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/30 border border-purple-400/40 text-purple-200">
+              SMP/MTs — Kelas VII
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 truncate">
+            Gim Ular Tangga Interaktif • Persamaan Linear Satu Variabel
+          </p>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Header -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-sound" type="button" title="Aktifkan/Matikan Suara" class="btn-game px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-sm font-semibold flex items-center gap-1.5 text-cyan-200">
+          <span id="sound-icon">🔊</span>
+          <span class="hidden sm:inline" id="sound-label">Suara</span>
+        </button>
+
+        <button id="btn-pause" type="button" class="btn-game px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-sm font-semibold flex items-center gap-1.5 text-amber-200">
+          <span id="pause-icon">⏸️</span>
+          <span class="hidden sm:inline" id="pause-label">Jeda</span>
+        </button>
+
+        <button id="btn-guide" type="button" class="btn-game px-3 py-2 rounded-xl bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-400/40 text-sm font-semibold flex items-center gap-1.5 text-indigo-100">
+          <span>📘</span>
+          <span class="hidden md:inline">Panduan</span>
+        </button>
+
+        <button id="btn-teacher" type="button" class="btn-game px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 border border-purple-400/50 text-sm font-bold flex items-center gap-1.5 text-white shadow-md shadow-purple-500/20">
+          <span>⚙️</span>
+          <span>Pengaturan Guru & Soal</span>
+        </button>
+
+        <button id="btn-restart" type="button" class="btn-game px-3 py-2 rounded-xl bg-rose-600/85 hover:bg-rose-500 border border-rose-400/50 text-sm font-bold flex items-center gap-1.5 text-white">
+          <span>🔄</span>
+          <span class="hidden sm:inline">Mulai Ulang</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== KONTEN UTAMA (PANEL KIRI + PAPAN KANAN) ==================== -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- PANEL KIRI: KONTROL, INFO MATERI, SKOR, DADU, RIWAYAT -->
+      <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5 order-2 lg:order-1">
+
+        <!-- Kartu Informasi Mata Pelajaran & Topik -->
+        <section class="glass-panel rounded-2xl p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span id="info-subject" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Matematika</span>
+            <button id="btn-toggle-objective" type="button" class="text-xs text-amber-300 hover:text-amber-200 underline underline-offset-2">
+              Lihat Tujuan
+            </button>
+          </div>
+          <h2 id="info-topic" class="font-display font-bold text-base text-white leading-snug">
+            Persamaan Linear Satu Variabel (PLSV)
+          </h2>
+          <p id="info-objective" class="hidden mt-2 text-xs text-slate-300 leading-relaxed bg-slate-900/60 p-2.5 rounded-xl border border-slate-700/70">
+            Siswa mampu mengidentifikasi bentuk PLSV, menentukan nilai variabel dari persamaan linear satu variabel, dan menyelesaikan masalah kontekstual terkait PLSV.
+          </p>
+        </section>
+
+        <!-- Kartu Kedua Kelompok (Posisi Pion & Skor Akademik Terpisah) -->
+        <section class="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-sm text-slate-200 flex items-center gap-1.5">
+              <span>🛸</span> Status Kelompok
+            </h3>
+            <span id="game-status-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">
+              Siap Bermain
+            </span>
+          </div>
+
+          <!-- Kelompok 1 -->
+          <div id="card-team-0" class="rounded-xl p-3 border-2 transition-all duration-300 bg-slate-900/70 border-cyan-400/80 shadow-lg shadow-cyan-500/15">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="team0-icon" class="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-lg border-2 border-white shrink-0">🚀</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span id="team0-name" class="font-bold text-sm text-white truncate">Tim Aljabar</span>
+                    <span id="team0-turn-pill" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 uppercase">Giliran</span>
+                  </div>
+                  <div class="text-xs text-slate-300 flex items-center gap-2 mt-0.5">
+                    <span>Benar: <strong id="team0-correct" class="text-emerald-400">0</strong></span>
+                    <span>•</span>
+                    <span>Salah: <strong id="team0-wrong" class="text-rose-400">0</strong></span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Kotak</div>
+                <div id="team0-pos" class="font-display font-bold text-xl text-cyan-300 leading-none">1<span class="text-xs text-slate-400">/50</span></div>
+                <div class="text-[11px] text-amber-300 font-semibold mt-0.5">Skor: <span id="team0-score">0</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kelompok 2 -->
+          <div id="card-team-1" class="rounded-xl p-3 border-2 transition-all duration-300 bg-slate-900/50 border-slate-700/60">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="team1-icon" class="w-9 h-9 rounded-full bg-gradient-to-br from-fuchsia-500 to-purple-700 flex items-center justify-center text-lg border-2 border-white shrink-0">🛸</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span id="team1-name" class="font-bold text-sm text-white truncate">Tim Variabel</span>
+                    <span id="team1-turn-pill" class="hidden text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 uppercase">Giliran</span>
+                  </div>
+                  <div class="text-xs text-slate-300 flex items-center gap-2 mt-0.5">
+                    <span>Benar: <strong id="team1-correct" class="text-emerald-400">0</strong></span>
+                    <span>•</span>
+                    <span>Salah: <strong id="team1-wrong" class="text-rose-400">0</strong></span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Kotak</div>
+                <div id="team1-pos" class="font-display font-bold text-xl text-fuchsia-300 leading-none">1<span class="text-xs text-slate-400">/50</span></div>
+                <div class="text-[11px] text-amber-300 font-semibold mt-0.5">Skor: <span id="team1-score">0</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Area Dadu & Kontrol Lempar -->
+        <section class="glass-panel rounded-2xl p-4 flex flex-col items-center gap-3 relative overflow-hidden">
+          <div class="w-full flex items-center justify-between text-xs">
+            <label for="difficulty-filter" class="text-slate-300 font-medium">Filter Soal:</label>
+            <select id="difficulty-filter" class="bg-slate-800 border border-slate-600 text-cyan-200 rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:border-cyan-400">
+              <option value="ALL">Campuran (Semua)</option>
+              <option value="Mudah">Mudah (Pemanasan)</option>
+              <option value="Sedang">Sedang (Latihan)</option>
+              <option value="Sulit">Sulit (Tantangan)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-center gap-5 w-full py-1">
+            <!-- Visual Dadu -->
+            <div id="dice-visual" class="dice-box shrink-0" aria-label="Dadu">
+              <span class="dice-dot" data-dot="0"></span>
+              <span class="dice-dot" data-dot="1"></span>
+              <span class="dice-dot" data-dot="2"></span>
+              <span class="dice-dot" data-dot="3"></span>
+              <span class="dice-dot" data-dot="4"></span>
+              <span class="dice-dot" data-dot="5"></span>
+              <span class="dice-dot" data-dot="6"></span>
+              <span class="dice-dot" data-dot="7"></span>
+              <span class="dice-dot" data-dot="8"></span>
+            </div>
+            <div class="flex flex-col">
+              <span class="text-xs text-slate-400">Dadu Terakhir</span>
+              <span id="last-dice-value" class="font-display font-bold text-3xl text-amber-300">-</span>
+              <span id="active-turn-text" class="text-xs font-semibold text-cyan-300 mt-0.5">Giliran: Tim Aljabar</span>
+            </div>
+          </div>
+
+          <!-- Tombol Lempar Dadu -->
+          <button id="btn-roll" type="button" class="btn-game w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 text-slate-950 font-display font-bold text-base tracking-wide shadow-lg shadow-amber-500/30 border border-amber-200/70 flex items-center justify-center gap-2">
+            <span class="text-xl">🎲</span>
+            <span id="btn-roll-text">LEMPAR DADU</span>
+          </button>
+
+          <p id="turn-status-msg" class="text-xs text-center text-slate-300 min-h-[1.25rem]">
+            Tekan Lempar Dadu untuk memulai misi PLSV!
+          </p>
+
+          <!-- Tombol Rekap Hasil -->
+          <button id="btn-recap" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-xs font-semibold text-slate-200 transition">
+            📊 Lihat Rekap Hasil Sementara
+          </button>
+        </section>
+
+        <!-- Riwayat Singkat Pergerakan -->
+        <section class="glass-panel rounded-2xl p-3.5">
+          <h3 class="font-display font-bold text-xs uppercase tracking-wider text-slate-300 mb-2 flex items-center justify-between">
+            <span>📜 Riwayat Misi</span>
+            <span id="bank-count-pill" class="text-[11px] font-semibold text-cyan-300">15 Soal Aktif</span>
+          </h3>
+          <ul id="history-log" class="space-y-1.5 max-h-36 overflow-y-auto text-xs pr-1">
+            <li class="text-slate-400 italic">Belum ada pergerakan. Selamat bertanding!</li>
+          </ul>
+        </section>
+      </aside>
+
+      <!-- PANEL KANAN: PAPAN ULAR TANGGA 50 KOTAK -->
+      <section class="lg:col-span-8 xl:col-span-9 flex flex-col gap-3 order-1 lg:order-2">
+        <div class="glass-panel rounded-2xl p-2.5 sm:p-4 relative">
+          <!-- Legenda Papan -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1 text-xs">
+            <div class="flex items-center gap-3 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                <span class="w-3 h-3 rounded-sm bg-emerald-500/70 border border-emerald-300"></span> Kotak 1: Start
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+                <span class="w-3 h-3 rounded-sm bg-amber-500/80 border border-amber-200"></span> Kotak 50: Finis
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-cyan-300">
+                <span>🪜</span> Tangga (Naik)
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-rose-300">
+                <span>🐍</span> Ular Kosmik (Turun)
+              </span>
+            </div>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">Pola Zig-Zag 1 → 50 • Aturan Angka Pas</span>
+          </div>
+
+          <!-- Papan Utama -->
+          <div id="board-wrapper" class="board-wrapper">
+            <!-- Grid 50 Kotak (diisi via JS) -->
+            <div id="board-grid" class="board-grid"></div>
+
+            <!-- SVG Overlay Ular & Tangga (viewBox 1000x550 presisi 10x5) -->
+            <svg id="board-svg" class="board-svg" viewBox="0 0 1000 550" preserveAspectRatio="none" aria-hidden="true"></svg>
+
+            <!-- Layer Pion -->
+            <div id="tokens-layer" class="tokens-layer">
+              <div id="token-0" class="player-token bg-gradient-to-br from-cyan-400 to-blue-600 token-active-ring" title="Kelompok 1">🚀</div>
+              <div id="token-1" class="player-token bg-gradient-to-br from-fuchsia-500 to-purple-700" title="Kelompok 2">🛸</div>
+            </div>
+
+            <!-- Overlay Jeda -->
+            <div id="pause-overlay" class="hidden absolute inset-0 z-20 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-4 text-center">
+              <div class="text-5xl">⏸️</div>
+              <h3 class="font-display font-bold text-2xl text-amber-300">Permainan Dijeda</h3>
+              <p class="text-sm text-slate-300 max-w-xs">Diskusikan strategi atau istirahat sejenak, lalu klik Lanjutkan untuk meneruskan misi.</p>
+              <button id="btn-resume-overlay" type="button" class="btn-game px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold shadow-lg">
+                ▶️ Lanjutkan Permainan
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== BAGIAN BAWAH: PETUNJUK & RINGKASAN PLSV ==================== -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Petunjuk Singkat Permainan -->
+          <section class="glass-panel rounded-2xl p-4">
+            <h3 class="font-display font-bold text-sm text-amber-300 mb-2 flex items-center gap-1.5">
+              <span>🧭</span> Petunjuk Permainan
+            </h3>
+            <ul id="footer-rules-list" class="text-xs text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+              <li>Dua kelompok bermain bergiliran dimulai dari <strong>Kotak 1</strong> menuju <strong>Kotak 50</strong>.</li>
+              <li>Tekan <strong>Lempar Dadu</strong>, lalu jawab soal PLSV yang muncul melalui diskusi tim.</li>
+              <li><strong>Benar:</strong> pion maju sesuai dadu &amp; mendapat poin skor. <strong>Salah:</strong> pion tetap di tempat.</li>
+              <li>Berhenti tepat di <strong>pangkal tangga</strong> naik ke ujungnya; berhenti tepat di <strong>kepala ular</strong> turun ke ekornya.</li>
+              <li><strong>Aturan Angka Pas:</strong> jika posisi + dadu &gt; 50, pion tidak bergerak dan giliran berpindah.</li>
+            </ul>
+            <p id="custom-rules-display" class="hidden mt-2 text-xs text-cyan-200 bg-cyan-950/50 border border-cyan-500/30 rounded-lg p-2"></p>
+          </section>
+
+          <!-- Ringkasan Konsep & Rumus PLSV -->
+          <section class="glass-panel rounded-2xl p-4">
+            <h3 class="font-display font-bold text-sm text-cyan-300 mb-2 flex items-center gap-1.5">
+              <span>📐</span> Ringkasan Konsep PLSV
+            </h3>
+            <div class="text-xs text-slate-300 space-y-2 leading-relaxed">
+              <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+                <span>Bentuk Umum:</span>
+                <code class="font-math font-bold text-amber-300 text-sm">ax + b = c &nbsp;(a ≠ 0)</code>
+              </div>
+              <p>
+                <strong>Ciri PLSV:</strong> Memiliki tepat <strong>satu variabel</strong> berpangkat <strong>1</strong> dan menggunakan tanda hubung sama dengan (<code class="font-math text-cyan-300">=</code>).
+              </p>
+              <p>
+                <strong>Sifat Kesetaraan:</strong> Kedua ruas boleh ditambah, dikurangi, dikali, atau dibagi dengan bilangan tak nol yang sama agar variabel berdiri sendiri (<code class="font-math text-emerald-300">x = ...</code>).
+              </p>
+              <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-700/60">
+                ℹ️ Pengaturan guru &amp; bank soal disimpan secara lokal di browser ini (<code class="font-math">localStorage</code>).
+              </p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =================================================================
+       MODAL 1: SOAL PLSV INTERAKTIF
+       ================================================================= -->
+  <div id="modal-question" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-panel rounded-2xl max-w-2xl w-full p-5 sm:p-6 border-2 border-cyan-400/50 shadow-2xl my-auto">
+      <!-- Header Modal Soal -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-700/80">
+        <div class="flex items-center gap-2">
+          <span id="q-team-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">
+            🚀 Tim Aljabar
+          </span>
+          <span id="q-dice-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+            🎲 Dadu: 4
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="q-diff-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+            Mudah
+          </span>
+          <span id="q-timer-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-400/50">
+            ⏱️ 60d
+          </span>
+        </div>
+      </div>
+
+      <!-- Pertanyaan -->
+      <div class="my-4 bg-slate-900/80 rounded-xl p-4 sm:p-5 border border-slate-700/80">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5" id="q-type-label">Pilihan Ganda • PLSV</div>
+        <p id="q-text" class="text-base sm:text-lg font-semibold text-white leading-relaxed font-math">
+          Tentukan nilai x dari persamaan 2x + 5 = 11!
+        </p>
+      </div>
+
+      <!-- Opsi Jawaban -->
+      <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+      <!-- Umpan Balik & Pembahasan Langkah demi Langkah -->
+      <div id="q-feedback" class="hidden mt-4 rounded-xl p-4 border">
+        <div class="flex items-center gap-2 mb-2">
+          <span id="q-feedback-icon" class="text-xl">✅</span>
+          <h4 id="q-feedback-title" class="font-display font-bold text-base">Jawaban Benar!</h4>
+        </div>
+        <div class="text-xs sm:text-sm text-slate-200 bg-slate-950/60 rounded-lg p-3 border border-slate-700/60">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-300 mb-1">Pembahasan Langkah PLSV:</div>
+          <p id="q-explanation" class="font-math text-xs sm:text-sm leading-relaxed whitespace-pre-line"></p>
+        </div>
+        <div class="mt-4 flex justify-end">
+          <button id="btn-question-continue" type="button" class="btn-game px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-sm shadow-lg">
+            Lanjutkan Misi ➡️
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       MODAL 2: PENGATURAN GURU & MANAJEMEN BANK SOAL PLSV
+       ================================================================= -->
+  <div id="modal-teacher" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="glass-panel rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col border border-purple-400/40 shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between gap-2 bg-slate-900/80">
+        <div>
+          <h2 class="font-display font-bold text-lg sm:text-xl text-white flex items-center gap-2">
+            <span>⚙️</span> Pengaturan Guru &amp; Bank Soal PLSV
+          </h2>
+          <p class="text-xs text-slate-400">Sesuaikan materi, kelompok, aturan, dan daftar soal. Tersimpan lokal di browser ini.</p>
+        </div>
+        <button id="btn-close-teacher" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-700/80 bg-slate-900/50 px-4 pt-2 gap-2">
+        <button id="tab-btn-general" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl bg-purple-600/30 text-cyan-200 border-t border-x border-purple-400/40">
+          🏫 Umum &amp; Kelompok
+        </button>
+        <button id="tab-btn-bank" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl text-slate-400 hover:text-white">
+          📚 Bank Soal PLSV (<span id="tab-bank-count">15</span>)
+        </button>
+      </div>
+
+      <!-- Konten Scrollable -->
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+
+        <!-- TAB 1: PENGATURAN UMUM -->
+        <form id="form-teacher-general" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Permainan / Kegiatan</label>
+              <input id="cfg-title" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Jenjang Pendidikan &amp; Kelas</label>
+              <input id="cfg-level" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Mata Pelajaran</label>
+              <input id="cfg-subject" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Topik / Materi Pembelajaran</label>
+              <input id="cfg-topic" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Tujuan Pembelajaran</label>
+            <textarea id="cfg-objective" rows="2" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Petunjuk / Aturan Tambahan (Opsional)</label>
+            <textarea id="cfg-rules" rows="2" placeholder="Contoh: Setiap kelompok wajib menuliskan langkah penyelesaian di buku catatan." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none"></textarea>
+          </div>
+
+          <!-- Pengaturan 2 Kelompok -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-700/70">
+            <div class="bg-slate-900/60 p-3.5 rounded-xl border border-cyan-500/30 space-y-2.5">
+              <div class="text-xs font-bold text-cyan-300">Kelompok Pertama</div>
+              <input id="cfg-team0-name" type="text" required placeholder="Nama Kelompok 1" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+              <div>
+                <span class="text-[11px] text-slate-400 block mb-1">Pilih Ikon Pion:</span>
+                <div id="picker-team0" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/60 p-3.5 rounded-xl border border-fuchsia-500/30 space-y-2.5">
+              <div class="text-xs font-bold text-fuchsia-300">Kelompok Kedua</div>
+              <input id="cfg-team1-name" type="text" required placeholder="Nama Kelompok 2" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+              <div>
+                <span class="text-[11px] text-slate-400 block mb-1">Pilih Ikon Pion:</span>
+                <div id="picker-team1" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Opsi Tambahan -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-700/70 items-center">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Batas Waktu Diskusi (detik)</label>
+              <select id="cfg-timer" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                <option value="0">Tanpa Batas Waktu</option>
+                <option value="30">30 Detik</option>
+                <option value="60">60 Detik</option>
+                <option value="90">90 Detik</option>
+                <option value="120">120 Detik</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-4">
+              <input id="cfg-shuffle-q" type="checkbox" class="w-4 h-4 accent-cyan-400 rounded" />
+              Acak urutan soal
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-4">
+              <input id="cfg-shuffle-opt" type="checkbox" class="w-4 h-4 accent-cyan-400 rounded" />
+              Acak opsi jawaban (A–D)
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-700/70">
+            <button id="btn-reset-default-cfg" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-300 border border-rose-500/30">
+              Kembalikan Pengaturan Bawaan
+            </button>
+            <button type="submit" class="btn-game px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-sm shadow-lg">
+              💾 Simpan Pengaturan
+            </button>
+          </div>
+        </form>
+
+        <!-- TAB 2: BANK SOAL PLSV -->
+        <div id="panel-teacher-bank" class="hidden space-y-4">
+          <!-- Toolbar Bank Soal -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 p-3 rounded-xl border border-slate-700/70">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-add-question-toggle" type="button" class="btn-game px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                ➕ Tambah Soal Baru
+              </button>
+              <button id="btn-export-json" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-semibold border border-slate-600">
+                ⬇️ Ekspor JSON
+              </button>
+              <button id="btn-export-csv" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-semibold border border-slate-600">
+                ⬇️ Ekspor CSV
+              </button>
+              <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-semibold border border-slate-600 cursor-pointer">
+                ⬆️ Impor JSON
+                <input id="input-import-json" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+            <button id="btn-reset-bank" type="button" class="px-3 py-2 rounded-xl bg-rose-900/50 hover:bg-rose-800/60 text-rose-200 text-xs font-semibold border border-rose-500/40">
+              🔄 Reset 15 Soal Bawaan
+            </button>
+          </div>
+
+          <!-- Form Tambah / Edit Soal -->
+          <form id="form-question-editor" class="hidden bg-slate-900/90 p-4 rounded-xl border border-cyan-500/40 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 id="editor-form-title" class="font-display font-bold text-sm text-cyan-300">Tambah Soal PLSV Baru</h4>
+              <button id="btn-cancel-q-edit" type="button" class="text-xs text-slate-400 hover:text-white">Batal</button>
+            </div>
+            <input type="hidden" id="edit-q-id" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Jenis Soal</label>
+                <select id="edit-q-type" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white">
+                  <option value="PG">Pilihan Ganda (A–D)</option>
+                  <option value="BS">Benar - Salah</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Tingkat Kesulitan</label>
+                <select id="edit-q-diff" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white">
+                  <option value="Mudah">Mudah</option>
+                  <option value="Sedang">Sedang</option>
+                  <option value="Sulit">Sulit</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Pertanyaan PLSV</label>
+              <textarea id="edit-q-text" rows="2" required placeholder="Contoh: Tentukan nilai x dari 3x - 4 = 11!" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-math"></textarea>
+            </div>
+
+            <div id="edit-pg-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="edit-opt-0" type="text" placeholder="Pilihan A" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-math" />
+              <input id="edit-opt-1" type="text" placeholder="Pilihan B" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-math" />
+              <input id="edit-opt-2" type="text" placeholder="Pilihan C" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-math" />
+              <input id="edit-opt-3" type="text" placeholder="Pilihan D" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-math" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Kunci Jawaban</label>
+                <select id="edit-q-answer" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Pembahasan / Langkah Penyelesaian</label>
+                <textarea id="edit-q-exp" rows="2" required placeholder="Tuliskan langkah aljabar runtut..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-math"></textarea>
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+              <button type="submit" class="btn-game px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs">
+                💾 Simpan Soal
+              </button>
+            </div>
+          </form>
+
+          <!-- Daftar Soal -->
+          <div id="question-bank-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       MODAL 3: KEMENANGAN & REKAP HASIL PERMAINAN
+       ================================================================= -->
+  <div id="modal-victory" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-panel rounded-2xl max-w-xl w-full p-6 border-2 border-amber-400/60 shadow-2xl text-center">
+      <div id="victory-emoji" class="text-6xl mb-2">🏆</div>
+      <h2 id="victory-title" class="font-display font-bold text-2xl sm:text-3xl bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300 bg-clip-text text-transparent">
+        Selamat, Tim Aljabar Menang!
+      </h2>
+      <p id="victory-subtitle" class="text-sm text-slate-300 mt-1.5">
+        Luar biasa! Kalian berhasil menaklukkan misi Persamaan Linear Satu Variabel hingga Kotak 50!
+      </p>
+
+      <!-- Tabel Rekap -->
+      <div id="recap-stats" class="grid grid-cols-2 gap-3 my-5 text-left"></div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+        <button id="btn-victory-board" type="button" class="btn-game px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold text-slate-200">
+          👁️ Kembali ke Papan
+        </button>
+        <button id="btn-victory-replay" type="button" class="btn-game px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-sm shadow-lg">
+          🚀 Main Lagi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       MODAL 4: KONFIRMASI MULAI ULANG (PENGGANTI confirm())
+       ================================================================= -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-sm w-full p-5 border border-rose-400/40 text-center">
+      <div class="text-4xl mb-2">🔄</div>
+      <h3 id="confirm-title" class="font-display font-bold text-lg text-white">Mulai Ulang Permainan?</h3>
+      <p id="confirm-desc" class="text-xs sm:text-sm text-slate-300 mt-1.5 mb-5">
+        Posisi kedua pion dan skor pertandingan saat ini akan direset ke awal. Pengaturan guru &amp; bank soal tetap tersimpan.
+      </p>
+      <div class="flex justify-center gap-2.5">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+          Batal
+        </button>
+        <button id="btn-confirm-ok" type="button" class="btn-game px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       MODAL 5: PANDUAN LENGKAP (LOKAL, GURU, PENGUJIAN, GITHUB PAGES)
+       ================================================================= -->
+  <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-panel rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col border border-indigo-400/40 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700 flex items-center justify-between bg-slate-900/80">
+        <h2 class="font-display font-bold text-lg text-white flex items-center gap-2">
+          <span>📘</span> Panduan Aplikasi &amp; Publikasi
+        </h2>
+        <button id="btn-close-guide" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <section>
+          <h3 class="font-display font-bold text-cyan-300 text-base mb-1.5">1. Cara Menjalankan Secara Lokal</h3>
+          <ol class="list-decimal list-inside space-y-1 text-slate-300">
+            <li>Simpan kode aplikasi ini sebagai satu berkas bernama <code class="font-math text-amber-300">index.html</code> (atau <code class="font-math text-amber-300">equation_climb_plsv.html</code>).</li>
+            <li>Klik dua kali berkas tersebut untuk membukanya di peramban modern (Chrome, Edge, Firefox, atau Safari).</li>
+            <li>Tidak memerlukan server lokal, database eksternal, maupun API key. Koneksi internet hanya digunakan untuk memuat font &amp; gaya Tailwind (tampilan tetap fungsional).</li>
+          </ol>
+        </section>
+
+        <section>
+          <h3 class="font-display font-bold text-purple-300 text-base mb-1.5">2. Panduan Guru (Kustomisasi Materi &amp; Bank Soal)</h3>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li>Klik tombol <strong>Pengaturan Guru &amp; Soal</strong> di pojok kanan atas sebelum pembelajaran dimulai.</li>
+            <li>Pada tab <strong>Umum &amp; Kelompok</strong>, ubah nama kelompok, ikon pion, tujuan pembelajaran, aturan tambahan, hingga batas waktu diskusi.</li>
+            <li>Pada tab <strong>Bank Soal PLSV</strong>, guru dapat menambah soal Pilihan Ganda atau Benar-Salah, mengedit soal, menghapus, serta <strong>Ekspor/Impor JSON</strong> untuk dibagikan ke perangkat lain.</li>
+            <li>Seluruh perubahan disimpan otomatis pada <code class="font-math text-cyan-300">localStorage</code> browser perangkat yang digunakan.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h3 class="font-display font-bold text-emerald-300 text-base mb-1.5">3. Petunjuk Pengujian Fungsi Permainan</h3>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li>Pastikan papan menampilkan <strong>50 kotak</strong> zig-zag (1 di kiri bawah, 50 di kanan atas).</li>
+            <li>Uji lempar dadu (1–6): jawaban benar menggerakkan pion langkah demi langkah; jawaban salah menahan pion &amp; tetap menampilkan pembahasan.</li>
+            <li>Uji tangga (contoh: berhenti tepat di kotak 4 naik ke 15) dan ular (contoh: berhenti tepat di kotak 17 turun ke 6).</li>
+            <li>Uji aturan angka pas saat mendekati kotak 50 (tidak boleh melewati 50) serta tampilan layar kemenangan saat tepat mencapai kotak 50.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h3 class="font-display font-bold text-amber-300 text-base mb-1.5">4. Publikasi Melalui Tautan (GitHub Pages)</h3>
+          <ol class="list-decimal list-inside space-y-1 text-slate-300">
+            <li>Buat repositori baru (Publik) di <strong>github.com</strong>, misalnya <code class="font-math text-cyan-300">equation-climb-plsv</code>.</li>
+            <li>Unggah berkas aplikasi ini dengan nama <code class="font-math text-amber-300">index.html</code> ke cabang utama (<code class="font-math">main</code>).</li>
+            <li>Buka menu <strong>Settings → Pages</strong>, pada bagian <em>Build and deployment</em> pilih <strong>Deploy from a branch</strong> → cabang <code class="font-math">main</code> → folder <code class="font-math">/ (root)</code>, lalu klik <strong>Save</strong>.</li>
+            <li>Tunggu 1–2 menit hingga tautan aktif (contoh: <code class="font-math text-emerald-300">https://username.github.io/equation-climb-plsv/</code>) siap dibagikan ke siswa!</li>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       JAVASCRIPT MODULAR: LOGIKA GIM, SVG PAPAN, AUDIO, CRUD & STORAGE
+       ================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===============================================================
+         1. KONFIGURASI BAWAAN (DEFAULT PLSV) & PETA ULAR-TANGGA
+         =============================================================== */
+      const STORAGE_KEY_CONFIG = 'equation_climb_plsv_config_v1';
+      const STORAGE_KEY_BANK = 'equation_climb_plsv_bank_v1';
+
+      const AVAILABLE_ICONS = ['🚀', '🛸', '👨‍🚀', '🛰️', '🪐', '🤖', '☄️', '⭐'];
+
+      // Peta Tangga (bawah -> atas) dan Ular (atas -> bawah) yang tervalidasi & unik
+      const LADDERS = {
+        4: 15,
+        9: 28,
+        19: 38,
+        24: 43,
+        34: 46
+      };
+
+      const SNAKES = {
+        17: 6,
+        26: 14,
+        32: 12,
+        42: 22,
+        48: 35
+      };
+
+      const DEFAULT_CONFIG = {
+        title: 'Equation Climb: Misi PLSV',
+        level: 'SMP/MTs — Kelas VII',
+        subject: 'Matematika',
+        topic: 'Persamaan Linear Satu Variabel (PLSV)',
+        objective: 'Siswa mampu mengidentifikasi bentuk PLSV, menentukan nilai variabel dari persamaan linear satu variabel, dan menyelesaikan masalah kontekstual terkait PLSV.',
+        extraRules: '',
+        team0Name: 'Tim Aljabar',
+        team0Icon: '🚀',
+        team1Name: 'Tim Variabel',
+        team1Icon: '🛸',
+        timerSeconds: 0,
+        shuffleQuestions: true,
+        shuffleOptions: true
+      };
+
+      // 15 Soal PLSV Bawaan (Terverifikasi secara matematis)
+      const DEFAULT_QUESTIONS = [
+        {
+          id: 'plsv-1',
+          type: 'PG',
+          difficulty: 'Mudah',
+          question: 'Tentukan nilai x yang memenuhi persamaan 2x + 5 = 11!',
+          options: ['x = 3', 'x = 4', 'x = 6', 'x = 8'],
+          answerIndex: 0,
+          explanation: '2x + 5 = 11\n2x = 11 - 5\n2x = 6\nx = 6 / 2 = 3'
+        },
+        {
+          id: 'plsv-2',
+          type: 'PG',
+          difficulty: 'Mudah',
+          question: 'Nilai y yang memenuhi persamaan 3y - 7 = 14 adalah...',
+          options: ['y = 5', 'y = 7', 'y = 9', 'y = 21'],
+          answerIndex: 1,
+          explanation: '3y - 7 = 14\n3y = 14 + 7\n3y = 21\ny = 21 / 3 = 7'
+        },
+        {
+          id: 'plsv-3',
+          type: 'BS',
+          difficulty: 'Mudah',
+          question: 'Pernyataan: Persamaan 4x² + 2 = 10 merupakan contoh Persamaan Linear Satu Variabel (PLSV).',
+          options: ['Benar', 'Salah'],
+          answerIndex: 1,
+          explanation: 'Salah. Variabel x berpangkat 2 (kuadrat), sedangkan pada PLSV pangkat tertinggi variabel harus 1.'
+        },
+        {
+          id: 'plsv-4',
+          type: 'PG',
+          difficulty: 'Mudah',
+          question: 'Di antara kalimat terbuka berikut, manakah yang merupakan PLSV?',
+          options: ['2x + y = 7', 'x² - 4 = 0', '5a - 3 = 12', '3p + 2 > 8'],
+          answerIndex: 2,
+          explanation: '5a - 3 = 12 hanya memiliki satu variabel (a) berpangkat 1 dan menggunakan tanda sama dengan (=).'
+        },
+        {
+          id: 'plsv-5',
+          type: 'PG',
+          difficulty: 'Mudah',
+          question: 'Penyelesaian dari persamaan x / 4 = 6 adalah...',
+          options: ['x = 2', 'x = 10', 'x = 18', 'x = 24'],
+          answerIndex: 3,
+          explanation: 'Kalikan kedua ruas dengan 4:\n(x / 4) × 4 = 6 × 4\nx = 24'
+        },
+        {
+          id: 'plsv-6',
+          type: 'PG',
+          difficulty: 'Sedang',
+          question: 'Tentukan nilai x dari persamaan 5x - 4 = 2x + 11!',
+          options: ['x = 3', 'x = 5', 'x = 7', 'x = 15'],
+          answerIndex: 1,
+          explanation: '5x - 4 = 2x + 11\n5x - 2x = 11 + 4\n3x = 15\nx = 15 / 3 = 5'
+        },
+        {
+          id: 'plsv-7',
+          type: 'PG',
+          difficulty: 'Sedang',
+          question: 'Nilai p yang memenuhi persamaan -3p + 10 = -8 adalah...',
+          options: ['p = -6', 'p = 2', 'p = 6', 'p = 18'],
+          answerIndex: 2,
+          explanation: '-3p + 10 = -8\n-3p = -8 - 10\n-3p = -18\np = -18 / -3 = 6'
+        },
+        {
+          id: 'plsv-8',
+          type: 'PG',
+          difficulty: 'Sedang',
+          question: 'Tentukan penyelesaian dari 2(x + 4) = 18!',
+          options: ['x = 5', 'x = 7', 'x = 9', 'x = 11'],
+          answerIndex: 0,
+          explanation: 'Jabarkan tanda kurung:\n2x + 8 = 18\n2x = 18 - 8\n2x = 10\nx = 5'
+        },
+        {
+          id: 'plsv-9',
+          type: 'PG',
+          difficulty: 'Sedang',
+          question: 'Nilai m yang memenuhi 3(m - 2) = m + 8 adalah...',
+          options: ['m = 3', 'm = 5', 'm = 7', 'm = 10'],
+          answerIndex: 2,
+          explanation: '3m - 6 = m + 8\n3m - m = 8 + 6\n2m = 14\nm = 14 / 2 = 7'
+        },
+        {
+          id: 'plsv-10',
+          type: 'BS',
+          difficulty: 'Sedang',
+          question: 'Pernyataan: Nilai a = -4 merupakan penyelesaian yang benar dari persamaan 2a + 15 = 7.',
+          options: ['Benar', 'Salah'],
+          answerIndex: 0,
+          explanation: 'Benar. Substitusi a = -4:\n2(-4) + 15 = -8 + 15 = 7 (sesuai dengan ruas kanan).'
+        },
+        {
+          id: 'plsv-11',
+          type: 'PG',
+          difficulty: 'Sedang',
+          question: 'Tentukan nilai x dari persamaan (1/2)x + 3 = 9!',
+          options: ['x = 3', 'x = 6', 'x = 12', 'x = 18'],
+          answerIndex: 2,
+          explanation: '(1/2)x + 3 = 9\n(1/2)x = 9 - 3\n(1/2)x = 6\nx = 6 × 2 = 12'
+        },
+        {
+          id: 'plsv-12',
+          type: 'PG',
+          difficulty: 'Sulit',
+          question: 'Nilai x yang memenuhi persamaan (2x - 1) / 3 = 5 adalah...',
+          options: ['x = 6', 'x = 7', 'x = 8', 'x = 9'],
+          answerIndex: 2,
+          explanation: 'Kalikan kedua ruas dengan 3:\n2x - 1 = 15\n2x = 15 + 1\n2x = 16\nx = 16 / 2 = 8'
+        },
+        {
+          id: 'plsv-13',
+          type: 'PG',
+          difficulty: 'Sulit',
+          question: 'Jumlah tiga bilangan asli berurutan adalah 48. Jika bilangan terkecil adalah x, maka nilai x adalah...',
+          options: ['14', '15', '16', '17'],
+          answerIndex: 1,
+          explanation: 'Model PLSV: x + (x + 1) + (x + 2) = 48\n3x + 3 = 48\n3x = 45\nx = 15'
+        },
+        {
+          id: 'plsv-14',
+          type: 'PG',
+          difficulty: 'Sulit',
+          question: 'Sebuah persegi panjang memiliki panjang (2x + 3) cm dan lebar 7 cm. Jika kelilingnya 40 cm, nilai x adalah...',
+          options: ['x = 4', 'x = 5', 'x = 6', 'x = 8'],
+          answerIndex: 1,
+          explanation: 'Keliling = 2(p + l)\n2((2x + 3) + 7) = 40\n2x + 10 = 20\n2x = 10\nx = 5'
+        },
+        {
+          id: 'plsv-15',
+          type: 'PG',
+          difficulty: 'Sulit',
+          question: 'Rina membeli 4 buku tulis dan 1 pensil seharga Rp3.000. Jika total belanja Rp27.000, harga 1 buku tulis (x) adalah...',
+          options: ['Rp5.000', 'Rp6.000', 'Rp6.500', 'Rp7.500'],
+          answerIndex: 1,
+          explanation: 'Model PLSV: 4x + 3.000 = 27.000\n4x = 27.000 - 3.000\n4x = 24.000\nx = 6.000 (Rp6.000)'
+        }
+      ];
+
+      /* ===============================================================
+         2. STATE APLIKASI
+         =============================================================== */
+      let config = loadConfig();
+      let questionBank = loadQuestionBank();
+
+      let gameState = {
+        turn: 0, // 0 = Kelompok 1, 1 = Kelompok 2
+        phase: 'IDLE', // 'IDLE' | 'ROLLING' | 'QUESTION' | 'MOVING' | 'PAUSED' | 'FINISHED'
+        pausedFromPhase: 'IDLE',
+        soundEnabled: true,
+        lastDice: null,
+        winner: null,
+        teams: [
+          { pos: 1, score: 0, correct: 0, wrong: 0 },
+          { pos: 1, score: 0, correct: 0, wrong: 0 }
+        ],
+        history: [],
+        usedQuestionIds: [],
+        activeQuestion: null,
+        activeShuffledOptions: [],
+        activeCorrectDisplayIndex: 0,
+        lastAnswerCorrect: false,
+        timerInterval: null
+      };
+
+      /* ===============================================================
+         3. AUDIO SYNTHESIZER (WEB AUDIO API - TANPA URL EKSTERNAL)
+         =============================================================== */
+      let audioCtx = null;
+      function getAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type = 'sine', volume = 0.08, delay = 0) {
+        if (!gameState.soundEnabled) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+          gain.gain.setValueAtTime(volume, ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + duration);
+        } catch (e) { /* abaikan jika browser memblokir audio */ }
+      }
+
+      const SFX = {
+        dice: () => playTone(320 + Math.random() * 180, 0.06, 'triangle', 0.05),
+        step: () => playTone(520, 0.08, 'sine', 0.07),
+        correct: () => {
+          playTone(523.25, 0.14, 'sine', 0.09, 0);
+          playTone(659.25, 0.14, 'sine', 0.09, 0.11);
+          playTone(783.99, 0.22, 'sine', 0.09, 0.22);
+        },
+        wrong: () => {
+          playTone(260, 0.18, 'sawtooth', 0.06, 0);
+          playTone(195, 0.28, 'sawtooth', 0.06, 0.16);
+        },
+        ladder: () => {
+          [440, 554, 659, 880].forEach((f, i) => playTone(f, 0.12, 'triangle', 0.08, i * 0.08));
+        },
+        snake: () => {
+          [520, 420, 320, 220].forEach((f, i) => playTone(f, 0.14, 'sawtooth', 0.06, i * 0.09));
+        },
+        win: () => {
+          [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.2, 'triangle', 0.1, i * 0.12));
+        }
+      };
+
+      /* ===============================================================
+         4. UTILITAS PENYIMPANAN LOCALSTORAGE & TOAST
+         =============================================================== */
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_CONFIG);
+          if (!raw) return { ...DEFAULT_CONFIG };
+          return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+        } catch (e) {
+          return { ...DEFAULT_CONFIG };
+        }
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+        } catch (e) {
+          showToast('Gagal menyimpan ke localStorage browser.', 'error');
+        }
+      }
+
+      function loadQuestionBank() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_BANK);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+          return parsed;
+        } catch (e) {
+          return JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+        }
+      }
+
+      function saveQuestionBank() {
+        try {
+          localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(questionBank));
+        } catch (e) {
+          showToast('Gagal menyimpan bank soal ke localStorage.', 'error');
+        }
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const styles = {
+          info: 'bg-slate-900/95 border-cyan-400/60 text-cyan-100',
+          success: 'bg-emerald-950/95 border-emerald-400/70 text-emerald-100',
+          warning: 'bg-amber-950/95 border-amber-400/70 text-amber-100',
+          error: 'bg-rose-950/95 border-rose-400/70 text-rose-100'
+        };
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateX(20px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 3400);
+      }
+
+      /* ===============================================================
+         5. KOORDINAT & RENDERING PAPAN 50 KOTAK ZIG-ZAG + SVG ULAR-TANGGA
+         =============================================================== */
+      // Menghitung (col, row) dari nomor kotak 1..50 (10 kolom x 5 baris, zig-zag)
+      function getTileCoords(tileNum) {
+        const idx = tileNum - 1; // 0..49
+        const rowFromBottom = Math.floor(idx / 10); // 0..4
+        const posInRow = idx % 10; // 0..9
+        const col = rowFromBottom % 2 === 0 ? posInRow : 9 - posInRow;
+        const row = 4 - rowFromBottom; // 4 (bawah) .. 0 (atas)
+        return { col, row };
+      }
+
+      // Pusat kotak pada sistem koordinat SVG viewBox="0 0 1000 550"
+      function getSvgCenter(tileNum) {
+        const { col, row } = getTileCoords(tileNum);
+        return {
+          x: col * 100 + 50,
+          y: row * 110 + 55
+        };
+      }
+
+      function renderBoard() {
+        const grid = document.getElementById('board-grid');
+        grid.innerHTML = '';
+
+        // Bangun 50 sel berurutan dari baris 0 (atas) sampai baris 4 (bawah)
+        for (let row = 0; row < 5; row++) {
+          const rowFromBottom = 4 - row;
+          for (let col = 0; col < 10; col++) {
+            const posInRow = rowFromBottom % 2 === 0 ? col : 9 - col;
+            const tileNum = rowFromBottom * 10 + posInRow + 1;
+
+            const cell = document.createElement('div');
+            const colorClass = (row + col) % 3 === 0 ? 'cell-a' : (row + col) % 3 === 1 ? 'cell-b' : 'cell-c';
+            let specialClass = '';
+            if (tileNum === 1) specialClass = ' cell-start';
+            if (tileNum === 50) specialClass = ' cell-finish';
+
+            cell.className = `board-cell ${colorClass}${specialClass}`;
+            cell.id = `cell-${tileNum}`;
+
+            // Nomor kotak di pojok kiri atas (selalu terbaca jelas)
+            const numEl = document.createElement('span');
+            numEl.className = 'cell-number';
+            numEl.textContent = tileNum;
+            cell.appendChild(numEl);
+
+            // Badge khusus untuk Start, Finis, Pangkal Tangga, atau Kepala Ular
+            if (tileNum === 1) {
+              const b = document.createElement('span');
+              b.className = 'cell-badge bg-emerald-500/80 text-slate-950';
+              b.textContent = 'START';
+              cell.appendChild(b);
+            } else if (tileNum === 50) {
+              const b = document.createElement('span');
+              b.className = 'cell-badge bg-amber-400 text-slate-950';
+              b.textContent = '🏆 FINIS';
+              cell.appendChild(b);
+            } else if (LADDERS[tileNum]) {
+              const b = document.createElement('span');
+              b.className = 'cell-badge bg-cyan-400/90 text-slate-950';
+              b.textContent = `▲${LADDERS[tileNum]}`;
+              cell.appendChild(b);
+            } else if (SNAKES[tileNum]) {
+              const b = document.createElement('span');
+              b.className = 'cell-badge bg-rose-500/90 text-white';
+              b.textContent = `▼${SNAKES[tileNum]}`;
+              cell.appendChild(b);
+            }
+
+            grid.appendChild(cell);
+          }
+        }
+
+        renderSnakesAndLaddersSVG();
+        updateTokenPositions(false);
+      }
+
+      function renderSnakesAndLaddersSVG() {
+        const svg = document.getElementById('board-svg');
+        let content = `
+          <defs>
+            <linearGradient id="ladderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#fbbf24" />
+            </linearGradient>
+            <linearGradient id="snakeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fb7185" />
+              <stop offset="50%" stop-color="#c084fc" />
+              <stop offset="100%" stop-color="#f43f5e" />
+            </linearGradient>
+            <filter id="glowSoft" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#020617" flood-opacity="0.7"/>
+            </filter>
+          </defs>
+        `;
+
+        // 1. Gambar Tangga (Laser / Space Ladder)
+        Object.entries(LADDERS).forEach(([startStr, end]) => {
+          const start = Number(startStr);
+          const p1 = getSvgCenter(start);
+          const p2 = getSvgCenter(end);
+
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          const ux = -dy / len; // vektor tegak lurus
+          const uy = dx / len;
+          const railOffset = 10;
+
+          // Dua rel tangga
+          const r1x1 = p1.x + ux * railOffset, r1y1 = p1.y + uy * railOffset;
+          const r1x2 = p2.x + ux * railOffset, r1y2 = p2.y + uy * railOffset;
+          const r2x1 = p1.x - ux * railOffset, r2y1 = p1.y - uy * railOffset;
+          const r2x2 = p2.x - ux * railOffset, r2y2 = p2.y - uy * railOffset;
+
+          content += `<g filter="url(#glowSoft)" opacity="0.88">`;
+          content += `<line x1="${r1x1}" y1="${r1y1}" x2="${r1x2}" y2="${r1y2}" stroke="url(#ladderGrad)" stroke-width="5.5" stroke-linecap="round"/>`;
+          content += `<line x1="${r2x1}" y1="${r2y1}" x2="${r2x2}" y2="${r2y2}" stroke="url(#ladderGrad)" stroke-width="5.5" stroke-linecap="round"/>`;
+
+          // Anak tangga (rungs)
+          const steps = Math.max(4, Math.floor(len / 28));
+          for (let i = 1; i < steps; i++) {
+            const t = i / steps;
+            const bx = p1.x + dx * t;
+            const by = p1.y + dy * t;
+            content += `<line x1="${bx + ux * railOffset}" y1="${by + uy * railOffset}" x2="${bx - ux * railOffset}" y2="${by - uy * railOffset}" stroke="#fef08a" stroke-width="3.5" stroke-linecap="round"/>`;
+          }
+          content += `</g>`;
+        });
+
+        // 2. Gambar Ular Kosmik (Kurva Bezier Halus)
+        Object.entries(SNAKES).forEach(([headStr, tail]) => {
+          const head = Number(headStr);
+          const p1 = getSvgCenter(head);
+          const p2 = getSvgCenter(tail);
+
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          const ux = -dy / len;
+          const uy = dx / len;
+          const wave = 34;
+
+          const c1x = p1.x + dx * 0.33 + ux * wave;
+          const c1y = p1.y + dy * 0.33 + uy * wave;
+          const c2x = p1.x + dx * 0.66 - ux * wave;
+          const c2y = p1.y + dy * 0.66 - uy * wave;
+
+          content += `<g filter="url(#glowSoft)" opacity="0.86">`;
+          // Badan luar
+          content += `<path d="M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}" fill="none" stroke="url(#snakeGrad)" stroke-width="11" stroke-linecap="round"/>`;
+          // Pola garis putus di tengah badan ular
+          content += `<path d="M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}" fill="none" stroke="#fdf4ff" stroke-width="3" stroke-dasharray="6 10" stroke-linecap="round" opacity="0.75"/>`;
+          // Kepala ular di p1
+          content += `<circle cx="${p1.x}" cy="${p1.y}" r="11" fill="#e11d48" stroke="#fda4af" stroke-width="2.5"/>`;
+          content += `<circle cx="${p1.x - 3.5}" cy="${p1.y - 2}" r="2.2" fill="#ffffff"/>`;
+          content += `<circle cx="${p1.x + 3.5}" cy="${p1.y - 2}" r="2.2" fill="#ffffff"/>`;
+          // Ekor ular di p2
+          content += `<circle cx="${p2.x}" cy="${p2.y}" r="4.5" fill="#f43f5e"/>`;
+          content += `</g>`;
+        });
+
+        svg.innerHTML = content;
+      }
+
+      // Memperbarui koordinat kedua pion (terpisah jelas bila berada di kotak yang sama)
+      function updateTokenPositions(isSlide = false) {
+        const sameTile = gameState.teams[0].pos === gameState.teams[1].pos;
+
+        [0, 1].forEach((idx) => {
+          const tokenEl = document.getElementById(`token-${idx}`);
+          const { col, row } = getTileCoords(gameState.teams[idx].pos);
+
+          let leftPct = (col + 0.5) * 10; // 10 kolom -> masing-masing 10%
+          let topPct = (row + 0.55) * 20; // 5 baris -> masing-masing 20%
+
+          if (sameTile) {
+            leftPct += idx === 0 ? -2.2 : 2.2;
+            topPct += idx === 0 ? -1.8 : 2.2;
+          }
+
+          tokenEl.classList.toggle('token-slide', isSlide);
+          tokenEl.style.left = `${leftPct}%`;
+          tokenEl.style.top = `${topPct}%`;
+          tokenEl.textContent = idx === 0 ? config.team0Icon : config.team1Icon;
+          tokenEl.classList.toggle('token-active-ring', gameState.turn === idx && gameState.phase !== 'FINISHED');
+        });
+      }
+
+      function highlightCell(tileNum) {
+        document.querySelectorAll('.cell-highlight').forEach(el => el.classList.remove('cell-highlight'));
+        const cell = document.getElementById(`cell-${tileNum}`);
+        if (cell) cell.classList.add('cell-highlight');
+      }
+
+      /* ===============================================================
+         6. VISUAL DADU (1-6)
+         =============================================================== */
+      const DICE_PATTERNS = {
+        1: [4],
+        2: [0, 8],
+        3: [0, 4, 8],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8]
+      };
+
+      function renderDiceFace(num) {
+        const dots = document.querySelectorAll('#dice-visual .dice-dot');
+        const active = DICE_PATTERNS[num] || [];
+        dots.forEach((dot, i) => {
+          dot.classList.toggle('visible', active.includes(i));
+        });
+      }
+
+      /* ===============================================================
+         7. SINKRONISASI UI & STATUS PERMAINAN
+         =============================================================== */
+      function syncConfigToUI() {
+        document.getElementById('header-title').textContent = config.title;
+        document.getElementById('header-level-badge').textContent = config.level;
+        document.getElementById('info-subject').textContent = config.subject;
+        document.getElementById('info-topic').textContent = config.topic;
+        document.getElementById('info-objective').textContent = config.objective;
+
+        document.getElementById('team0-name').textContent = config.team0Name;
+        document.getElementById('team0-icon').textContent = config.team0Icon;
+        document.getElementById('team1-name').textContent = config.team1Name;
+        document.getElementById('team1-icon').textContent = config.team1Icon;
+
+        const extraRulesEl = document.getElementById('custom-rules-display');
+        if (config.extraRules && config.extraRules.trim()) {
+          extraRulesEl.textContent = `📌 Catatan Guru: ${config.extraRules}`;
+          extraRulesEl.classList.remove('hidden');
+        } else {
+          extraRulesEl.classList.add('hidden');
+        }
+
+        updateGameUI();
+        updateTokenPositions(false);
+      }
+
+      function updateGameUI() {
+        // Skor & Posisi Tim
+        [0, 1].forEach((i) => {
+          document.getElementById(`team${i}-pos`).innerHTML = `${gameState.teams[i].pos}<span class="text-xs text-slate-400">/50</span>`;
+          document.getElementById(`team${i}-score`).textContent = gameState.teams[i].score;
+          document.getElementById(`team${i}-correct`).textContent = gameState.teams[i].correct;
+          document.getElementById(`team${i}-wrong`).textContent = gameState.teams[i].wrong;
+
+          const card = document.getElementById(`card-team-${i}`);
+          const pill = document.getElementById(`team${i}-turn-pill`);
+          const isTurn = gameState.turn === i && gameState.phase !== 'FINISHED';
+
+          pill.classList.toggle('hidden', !isTurn);
+          if (isTurn) {
+            card.className = `rounded-xl p-3 border-2 transition-all duration-300 bg-slate-900/80 ${i === 0 ? 'border-cyan-400 shadow-lg shadow-cyan-500/20' : 'border-fuchsia-400 shadow-lg shadow-fuchsia-500/20'}`;
+          } else {
+            card.className = 'rounded-xl p-3 border-2 transition-all duration-300 bg-slate-900/45 border-slate-700/60 opacity-85';
+          }
+        });
+
+        // Dadu & Giliran
+        const activeName = gameState.turn === 0 ? config.team0Name : config.team1Name;
+        document.getElementById('last-dice-value').textContent = gameState.lastDice ?? '-';
+        document.getElementById('active-turn-text').textContent =
+          gameState.phase === 'FINISHED' ? 'Permainan Selesai!' : `Giliran: ${activeName}`;
+
+        // Tombol Lempar Dadu
+        const btnRoll = document.getElementById('btn-roll');
+        btnRoll.disabled = gameState.phase !== 'IDLE';
+
+        // Badge Status
+        const badge = document.getElementById('game-status-badge');
+        const statusMap = {
+          IDLE: ['Siap Lempar', 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'],
+          ROLLING: ['Melempar Dadu...', 'bg-amber-500/20 text-amber-200 border-amber-400/40'],
+          QUESTION: ['Menjawab PLSV', 'bg-purple-500/20 text-purple-200 border-purple-400/40'],
+          MOVING: ['Pion Bergerak', 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'],
+          PAUSED: ['Dijeda', 'bg-slate-600/40 text-amber-200 border-amber-400/40'],
+          FINISHED: ['Selesai 🏆', 'bg-amber-500/30 text-amber-200 border-amber-300/60']
+        };
+        const [label, cls] = statusMap[gameState.phase] || statusMap.IDLE;
+        badge.textContent = label;
+        badge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${cls}`;
+
+        // Jumlah soal aktif
+        const validCount = getFilteredQuestions().length;
+        document.getElementById('bank-count-pill').textContent = `${validCount} Soal Tersedia`;
+        document.getElementById('tab-bank-count').textContent = questionBank.length;
+
+        // Riwayat
+        const logEl = document.getElementById('history-log');
+        if (gameState.history.length === 0) {
+          logEl.innerHTML = '<li class="text-slate-400 italic">Belum ada pergerakan. Selamat bertanding!</li>';
+        } else {
+          logEl.innerHTML = gameState.history
+            .slice(0, 15)
+            .map(item => `<li class="bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-800 text-slate-200">${item}</li>`)
+            .join('');
+        }
+      }
+
+      function addHistory(text) {
+        gameState.history.unshift(text);
+        if (gameState.history.length > 30) gameState.history.pop();
+        updateGameUI();
+      }
+
+      /* ===============================================================
+         8. MEKANISME PERMAINAN (DADU -> SOAL -> GERAK -> ULAR/TANGGA)
+         =============================================================== */
+      function getFilteredQuestions() {
+        const diff = document.getElementById('difficulty-filter').value;
+        return questionBank.filter(q => {
+          const valid = q && q.question && Array.isArray(q.options) && q.options.length >= 2 &&
+                        typeof q.answerIndex === 'number' && q.answerIndex >= 0 && q.answerIndex < q.options.length;
+          if (!valid) return false;
+          return diff === 'ALL' || q.difficulty === diff;
+        });
+      }
+
+      function pickNextQuestion() {
+        const pool = getFilteredQuestions();
+        if (pool.length === 0) return null;
+
+        let available = pool.filter(q => !gameState.usedQuestionIds.includes(q.id));
+        if (available.length === 0) {
+          // Reset siklus soal yang sudah dipakai
+          gameState.usedQuestionIds = [];
+          available = pool;
+        }
+
+        const chosen = config.shuffleQuestions
+          ? available[Math.floor(Math.random() * available.length)]
+          : available[0];
+
+        gameState.usedQuestionIds.push(chosen.id);
+        return chosen;
+      }
+
+      function handleRollDice() {
+        if (gameState.phase !== 'IDLE') return;
+
+        // Validasi bank soal sebelum bermain
+        const pool = getFilteredQuestions();
+        if (pool.length === 0) {
+          showToast('Bank soal kosong atau tidak ada soal valid untuk filter kesulitan ini! Buka Pengaturan Guru untuk menambahkan soal.', 'error');
+          return;
+        }
+
+        gameState.phase = 'ROLLING';
+        updateGameUI();
+
+        const diceBox = document.getElementById('dice-visual');
+        diceBox.classList.add('dice-rolling');
+        document.getElementById('turn-status-msg').textContent = 'Mengocok dadu kosmik...';
+
+        let ticks = 0;
+        const rollInterval = setInterval(() => {
+          const tempVal = Math.floor(Math.random() * 6) + 1;
+          renderDiceFace(tempVal);
+          SFX.dice();
+          ticks++;
+
+          if (ticks >= 10) {
+            clearInterval(rollInterval);
+            diceBox.classList.remove('dice-rolling');
+
+            const finalDice = Math.floor(Math.random() * 6) + 1;
+            gameState.lastDice = finalDice;
+            renderDiceFace(finalDice);
+            document.getElementById('last-dice-value').textContent = finalDice;
+
+            const activeName = gameState.turn === 0 ? config.team0Name : config.team1Name;
+            document.getElementById('turn-status-msg').textContent = `${activeName} mendapat dadu ${finalDice}! Jawab soal PLSV untuk melangkah.`;
+
+            setTimeout(() => {
+              openQuestionModal();
+            }, 450);
+          }
+        }, 65);
+      }
+
+      function openQuestionModal() {
+        const q = pickNextQuestion();
+        if (!q) {
+          gameState.phase = 'IDLE';
+          updateGameUI();
+          showToast('Tidak ada soal yang tersedia.', 'error');
+          return;
+        }
+
+        gameState.phase = 'QUESTION';
+        gameState.activeQuestion = q;
+        updateGameUI();
+
+        const teamIdx = gameState.turn;
+        const teamName = teamIdx === 0 ? config.team0Name : config.team1Name;
+        const teamIcon = teamIdx === 0 ? config.team0Icon : config.team1Icon;
+
+        document.getElementById('q-team-badge').textContent = `${teamIcon} ${teamName}`;
+        document.getElementById('q-dice-badge').textContent = `🎲 Dadu: ${gameState.lastDice}`;
+        document.getElementById('q-type-label').textContent = `${q.type === 'BS' ? 'Benar - Salah' : 'Pilihan Ganda'} • PLSV`;
+        document.getElementById('q-text').textContent = q.question;
+
+        const diffBadge = document.getElementById('q-diff-badge');
+        diffBadge.textContent = q.difficulty;
+        diffBadge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${
+          q.difficulty === 'Mudah' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+          : q.difficulty === 'Sedang' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+          : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+        }`;
+
+        // Siapkan opsi jawaban (acak bila diaktifkan dan bukan Benar-Salah)
+        let mappedOpts = q.options.map((text, idx) => ({ text, isCorrect: idx === q.answerIndex }));
+        if (config.shuffleOptions && q.type !== 'BS') {
+          for (let i = mappedOpts.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [mappedOpts[i], mappedOpts[j]] = [mappedOpts[j], mappedOpts[i]];
+          }
+        }
+        gameState.activeShuffledOptions = mappedOpts;
+        gameState.activeCorrectDisplayIndex = mappedOpts.findIndex(o => o.isCorrect);
+
+        const optionsContainer = document.getElementById('q-options');
+        optionsContainer.innerHTML = '';
+        const letters = ['A', 'B', 'C', 'D'];
+
+        mappedOpts.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-game text-left p-3.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/80 hover:border-cyan-400 flex items-center gap-3 transition';
+          btn.innerHTML = `
+            <span class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-600 flex items-center justify-center font-display font-bold text-sm text-cyan-300 shrink-0">${letters[idx]}</span>
+            <span class="font-math text-sm sm:text-base text-white font-semibold">${escapeHTML(opt.text)}</span>
+          `;
+          btn.addEventListener('click', () => handleAnswerSelection(idx));
+          optionsContainer.appendChild(btn);
+        });
+
+        document.getElementById('q-feedback').classList.add('hidden');
+        document.getElementById('modal-question').classList.remove('hidden');
+
+        // Timer opsional
+        clearQuestionTimer();
+        const timerBadge = document.getElementById('q-timer-badge');
+        if (config.timerSeconds > 0) {
+          let remaining = config.timerSeconds;
+          timerBadge.textContent = `⏱️ ${remaining}d`;
+          timerBadge.classList.remove('hidden');
+          gameState.timerInterval = setInterval(() => {
+            remaining--;
+            timerBadge.textContent = `⏱️ ${remaining}d`;
+            if (remaining <= 0) {
+              clearQuestionTimer();
+              handleAnswerSelection(-1); // Waktu habis
+            }
+          }, 1000);
+        } else {
+          timerBadge.classList.add('hidden');
+        }
+      }
+
+      function clearQuestionTimer() {
+        if (gameState.timerInterval) {
+          clearInterval(gameState.timerInterval);
+          gameState.timerInterval = null;
+        }
+      }
+
+      function handleAnswerSelection(selectedIndex) {
+        clearQuestionTimer();
+        const optionsContainer = document.getElementById('q-options');
+        const buttons = optionsContainer.querySelectorAll('button');
+        const correctIdx = gameState.activeCorrectDisplayIndex;
+        const isCorrect = selectedIndex === correctIdx;
+        gameState.lastAnswerCorrect = isCorrect;
+
+        // Kunci semua tombol pilihan dan beri penanda warna
+        buttons.forEach((btn, i) => {
+          btn.disabled = true;
+          if (i === correctIdx) {
+            btn.className = 'text-left p-3.5 rounded-xl bg-emerald-900/70 border-2 border-emerald-400 flex items-center gap-3';
+          } else if (i === selectedIndex && !isCorrect) {
+            btn.className = 'text-left p-3.5 rounded-xl bg-rose-900/70 border-2 border-rose-400 flex items-center gap-3';
+          } else {
+            btn.className = 'text-left p-3.5 rounded-xl bg-slate-900/50 border border-slate-700/50 flex items-center gap-3 opacity-50';
+          }
+        });
+
+        const team = gameState.teams[gameState.turn];
+        const q = gameState.activeQuestion;
+        const feedbackBox = document.getElementById('q-feedback');
+        const fbIcon = document.getElementById('q-feedback-icon');
+        const fbTitle = document.getElementById('q-feedback-title');
+
+        if (isCorrect) {
+          const pts = q.difficulty === 'Sulit' ? 20 : q.difficulty === 'Sedang' ? 15 : 10;
+          team.correct += 1;
+          team.score += pts;
+          SFX.correct();
+          feedbackBox.className = 'mt-4 rounded-xl p-4 border bg-emerald-950/60 border-emerald-500/50';
+          fbIcon.textContent = '✅';
+          fbTitle.textContent = `Jawaban Benar! (+${pts} Poin) — Pion siap maju ${gameState.lastDice} langkah.`;
+          fbTitle.className = 'font-display font-bold text-sm sm:text-base text-emerald-300';
+        } else {
+          team.wrong += 1;
+          SFX.wrong();
+          feedbackBox.className = 'mt-4 rounded-xl p-4 border bg-rose-950/60 border-rose-500/50';
+          fbIcon.textContent = selectedIndex === -1 ? '⏱️' : '❌';
+          fbTitle.textContent = selectedIndex === -1
+            ? 'Waktu Diskusi Habis! Pion tidak bergerak.'
+            : 'Jawaban Belum Tepat! Pion tidak bergerak, pelajari pembahasannya ya.';
+          fbTitle.className = 'font-display font-bold text-sm sm:text-base text-rose-300';
+        }
+
+        document.getElementById('q-explanation').textContent = q.explanation || 'Tidak ada pembahasan tambahan.';
+        feedbackBox.classList.remove('hidden');
+        updateGameUI();
+      }
+
+      async function handleQuestionContinue() {
+        document.getElementById('modal-question').classList.add('hidden');
+        const teamIdx = gameState.turn;
+        const team = gameState.teams[teamIdx];
+        const teamName = teamIdx === 0 ? config.team0Name : config.team1Name;
+        const dice = gameState.lastDice;
+
+        if (!gameState.lastAnswerCorrect) {
+          addHistory(`❌ <strong>${escapeHTML(teamName)}</strong> salah menjawab (dadu ${dice}). Tetap di kotak ${team.pos}.`);
+          switchTurn();
+          return;
+        }
+
+        // Jawaban Benar -> cek Aturan Angka Pas (tidak boleh > 50)
+        if (team.pos + dice > 50) {
+          showToast(`Aturan Angka Pas! ${teamName} butuh tepat ${50 - team.pos} untuk finis (dadu: ${dice}). Pion tetap di kotak ${team.pos}.`, 'warning');
+          addHistory(`✅ <strong>${escapeHTML(teamName)}</strong> benar! Namun ${team.pos} + ${dice} &gt; 50 (Angka Pas), tetap di kotak ${team.pos}.`);
+          switchTurn();
+          return;
+        }
+
+        // Animasikan pion melangkah per kotak
+        gameState.phase = 'MOVING';
+        updateGameUI();
+        document.getElementById('turn-status-msg').textContent = `${teamName} melangkah maju ${dice} kotak...`;
+
+        const startPos = team.pos;
+        const targetPos = startPos + dice;
+
+        for (let step = startPos + 1; step <= targetPos; step++) {
+          team.pos = step;
+          updateTokenPositions(false);
+          highlightCell(step);
+          SFX.step();
+          updateGameUI();
+          await sleep(270);
+        }
+
+        let moveNote = `✅ <strong>${escapeHTML(teamName)}</strong> benar (dadu ${dice}): kotak ${startPos} → ${targetPos}`;
+
+        // Cek Tangga atau Ular tepat di kotak tujuan
+        if (LADDERS[team.pos]) {
+          const dest = LADDERS[team.pos];
+          showToast(`🪜 Akselerasi Tangga! ${teamName} naik dari kotak ${team.pos} ke kotak ${dest}!`, 'success');
+          SFX.ladder();
+          await sleep(320);
+          team.pos = dest;
+          updateTokenPositions(true);
+          highlightCell(dest);
+          updateGameUI();
+          moveNote += ` 🪜 naik ke <strong>${dest}</strong>`;
+          await sleep(750);
+        } else if (SNAKES[team.pos]) {
+          const dest = SNAKES[team.pos];
+          showToast(`🐍 Ular Kosmik! ${teamName} turun dari kotak ${team.pos} ke kotak ${dest}.`, 'warning');
+          SFX.snake();
+          await sleep(320);
+          team.pos = dest;
+          updateTokenPositions(true);
+          highlightCell(dest);
+          updateGameUI();
+          moveNote += ` 🐍 turun ke <strong>${dest}</strong>`;
+          await sleep(750);
+        }
+
+        addHistory(moveNote + '.');
+
+        // Cek Kemenangan di Kotak 50
+        if (team.pos === 50) {
+          triggerVictory(teamIdx);
+          return;
+        }
+
+        switchTurn();
+      }
+
+      function switchTurn() {
+        gameState.turn = gameState.turn === 0 ? 1 : 0;
+        gameState.phase = 'IDLE';
+        const nextName = gameState.turn === 0 ? config.team0Name : config.team1Name;
+        document.getElementById('turn-status-msg').textContent = `Giliran ${nextName}! Tekan Lempar Dadu.`;
+        updateGameUI();
+        updateTokenPositions(false);
+      }
+
+      function triggerVictory(winnerIdx) {
+        gameState.phase = 'FINISHED';
+        gameState.winner = winnerIdx;
+        updateGameUI();
+        updateTokenPositions(false);
+        SFX.win();
+        spawnConfetti();
+
+        const winName = winnerIdx === 0 ? config.team0Name : config.team1Name;
+        document.getElementById('turn-status-msg').textContent = `🏆 ${winName} mencapai Kotak 50 dan memenangkan misi!`;
+        openRecapModal(true);
+      }
+
+      function openRecapModal(isWinScreen = false) {
+        const modal = document.getElementById('modal-victory');
+        const titleEl = document.getElementById('victory-title');
+        const subEl = document.getElementById('victory-subtitle');
+        const emojiEl = document.getElementById('victory-emoji');
+
+        if (isWinScreen && gameState.winner !== null) {
+          const winName = gameState.winner === 0 ? config.team0Name : config.team1Name;
+          emojiEl.textContent = '🏆';
+          titleEl.textContent = `Selamat, ${winName} Menang!`;
+          subEl.textContent = 'Kerja sama tim yang hebat! Kalian berhasil menaklukkan seluruh tantangan PLSV hingga Kotak 50.';
+        } else {
+          emojiEl.textContent = '📊';
+          titleEl.textContent = 'Rekap Hasil Permainan';
+          subEl.textContent = gameState.phase === 'FINISHED'
+            ? 'Ringkasan akhir posisi pion dan pencapaian akademik kedua kelompok.'
+            : 'Ringkasan sementara pertandingan yang sedang berlangsung.';
+        }
+
+        const statsEl = document.getElementById('recap-stats');
+        statsEl.innerHTML = [0, 1].map((i) => {
+          const t = gameState.teams[i];
+          const name = i === 0 ? config.team0Name : config.team1Name;
+          const icon = i === 0 ? config.team0Icon : config.team1Icon;
+          const total = t.correct + t.wrong;
+          const acc = total > 0 ? Math.round((t.correct / total) * 100) : 0;
+          const isWinner = gameState.winner === i;
+          return `
+            <div class="rounded-xl p-3.5 bg-slate-900/80 border ${isWinner ? 'border-amber-400 shadow-lg shadow-amber-500/20' : 'border-slate-700'}">
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-2xl">${icon}</span>
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-white truncate">${escapeHTML(name)} ${isWinner ? '👑' : ''}</div>
+                  <div class="text-[11px] text-cyan-300">Posisi: Kotak ${t.pos}/50</div>
+                </div>
+              </div>
+              <div class="space-y-1 text-xs text-slate-300">
+                <div class="flex justify-between"><span>Skor Akademik:</span><strong class="text-amber-300">${t.score} poin</strong></div>
+                <div class="flex justify-between"><span>Jawaban Benar:</span><strong class="text-emerald-400">${t.correct}</strong></div>
+                <div class="flex justify-between"><span>Jawaban Salah:</span><strong class="text-rose-400">${t.wrong}</strong></div>
+                <div class="flex justify-between"><span>Akurasi PLSV:</span><strong class="text-cyan-300">${acc}%</strong></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        modal.classList.remove('hidden');
+      }
+
+      function spawnConfetti() {
+        const colors = ['#22d3ee', '#fbbf24', '#a855f7', '#34d399', '#fb7185'];
+        for (let i = 0; i < 45; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+          piece.style.animationDuration = `${2 + Math.random() * 2}s`;
+          piece.style.animationDelay = `${Math.random() * 0.5}s`;
+          document.body.appendChild(piece);
+          setTimeout(() => piece.remove(), 4500);
+        }
+      }
+
+      function resetGame() {
+        clearQuestionTimer();
+        gameState.turn = 0;
+        gameState.phase = 'IDLE';
+        gameState.lastDice = null;
+        gameState.winner = null;
+        gameState.teams = [
+          { pos: 1, score: 0, correct: 0, wrong: 0 },
+          { pos: 1, score: 0, correct: 0, wrong: 0 }
+        ];
+        gameState.history = [];
+        gameState.usedQuestionIds = [];
+
+        document.getElementById('modal-question').classList.add('hidden');
+        document.getElementById('modal-victory').classList.add('hidden');
+        document.getElementById('pause-overlay').classList.add('hidden');
+        document.querySelectorAll('.cell-highlight').forEach(el => el.classList.remove('cell-highlight'));
+        renderDiceFace(1);
+        document.getElementById('turn-status-msg').textContent = 'Permainan dimulai ulang! Tekan Lempar Dadu.';
+        updateGameUI();
+        updateTokenPositions(false);
+        showToast('Permainan berhasil dimulai ulang!', 'info');
+      }
+
+      /* ===============================================================
+         9. PENGATURAN GURU & CRUD BANK SOAL PLSV
+         =============================================================== */
+      let selectedIcon0 = config.team0Icon;
+      let selectedIcon1 = config.team1Icon;
+
+      function openTeacherModal() {
+        // Isi form umum
+        document.getElementById('cfg-title').value = config.title;
+        document.getElementById('cfg-level').value = config.level;
+        document.getElementById('cfg-subject').value = config.subject;
+        document.getElementById('cfg-topic').value = config.topic;
+        document.getElementById('cfg-objective').value = config.objective;
+        document.getElementById('cfg-rules').value = config.extraRules || '';
+        document.getElementById('cfg-team0-name').value = config.team0Name;
+        document.getElementById('cfg-team1-name').value = config.team1Name;
+        document.getElementById('cfg-timer').value = String(config.timerSeconds || 0);
+        document.getElementById('cfg-shuffle-q').checked = !!config.shuffleQuestions;
+        document.getElementById('cfg-shuffle-opt').checked = !!config.shuffleOptions;
+
+        selectedIcon0 = config.team0Icon;
+        selectedIcon1 = config.team1Icon;
+        renderIconPickers();
+        renderQuestionBankList();
+
+        document.getElementById('modal-teacher').classList.remove('hidden');
+      }
+
+      function renderIconPickers() {
+        [0, 1].forEach((teamIdx) => {
+          const container = document.getElementById(`picker-team${teamIdx}`);
+          const current = teamIdx === 0 ? selectedIcon0 : selectedIcon1;
+          container.innerHTML = AVAILABLE_ICONS.map(ic => `
+            <button type="button" data-icon="${ic}" class="w-9 h-9 rounded-lg text-lg flex items-center justify-center border transition ${ic === current ? 'bg-cyan-500/30 border-cyan-300 scale-110' : 'bg-slate-950 border-slate-700 hover:border-slate-500'}">
+              ${ic}
+            </button>
+          `).join('');
+
+          container.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (teamIdx === 0) selectedIcon0 = btn.dataset.icon;
+              else selectedIcon1 = btn.dataset.icon;
+              renderIconPickers();
+            });
+          });
+        });
+      }
+
+      function renderQuestionBankList() {
+        const listEl = document.getElementById('question-bank-list');
+        document.getElementById('tab-bank-count').textContent = questionBank.length;
+
+        if (questionBank.length === 0) {
+          listEl.innerHTML = `
+            <div class="p-6 rounded-xl bg-rose-950/40 border border-rose-500/40 text-center text-sm text-rose-200">
+              ⚠️ Bank soal masih kosong! Tambahkan minimal 1 soal PLSV atau klik "Reset 15 Soal Bawaan" agar permainan bisa dimulai.
+            </div>
+          `;
+          return;
+        }
+
+        const letters = ['A', 'B', 'C', 'D'];
+        listEl.innerHTML = questionBank.map((q, idx) => `
+          <div class="p-3.5 rounded-xl bg-slate-900/75 border border-slate-700/80 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="font-bold text-slate-400">#${idx + 1}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-semibold">${q.type === 'BS' ? 'Benar-Salah' : 'Pilihan Ganda'}</span>
+                <span class="px-2 py-0.5 rounded font-semibold ${q.difficulty === 'Mudah' ? 'bg-emerald-500/20 text-emerald-300' : q.difficulty === 'Sedang' ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'}">${q.difficulty}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-white font-math">${escapeHTML(q.question)}</p>
+              <div class="text-[11px] text-emerald-300 font-math">
+                Kunci: <strong>${letters[q.answerIndex] || '?'}. ${escapeHTML(q.options[q.answerIndex] || '-')}</strong>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-edit="${q.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold">Edit</button>
+              <button type="button" data-del="${q.id}" class="px-2.5 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold">Hapus</button>
+            </div>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('[data-edit]').forEach(btn => {
+          btn.addEventListener('click', () => openQuestionEditor(btn.dataset.edit));
+        });
+        listEl.querySelectorAll('[data-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            questionBank = questionBank.filter(item => item.id !== btn.dataset.del);
+            saveQuestionBank();
+            renderQuestionBankList();
+            updateGameUI();
+            showToast('Soal berhasil dihapus.', 'info');
+          });
+        });
+      }
+
+      function updateEditorTypeUI() {
+        const type = document.getElementById('edit-q-type').value;
+        const pgBox = document.getElementById('edit-pg-options');
+        const ansSelect = document.getElementById('edit-q-answer');
+
+        if (type === 'BS') {
+          pgBox.classList.add('hidden');
+          ansSelect.innerHTML = `
+            <option value="0">A — Benar</option>
+            <option value="1">B — Salah</option>
+          `;
+        } else {
+          pgBox.classList.remove('hidden');
+          ansSelect.innerHTML = `
+            <option value="0">Pilihan A</option>
+            <option value="1">Pilihan B</option>
+            <option value="2">Pilihan C</option>
+            <option value="3">Pilihan D</option>
+          `;
+        }
+      }
+
+      function openQuestionEditor(editId = null) {
+        const form = document.getElementById('form-question-editor');
+        form.classList.remove('hidden');
+
+        if (!editId) {
+          document.getElementById('editor-form-title').textContent = 'Tambah Soal PLSV Baru';
+          document.getElementById('edit-q-id').value = '';
+          document.getElementById('edit-q-type').value = 'PG';
+          document.getElementById('edit-q-diff').value = 'Mudah';
+          document.getElementById('edit-q-text').value = '';
+          [0, 1, 2, 3].forEach(i => document.getElementById(`edit-opt-${i}`).value = '');
+          document.getElementById('edit-q-exp').value = '';
+          updateEditorTypeUI();
+          document.getElementById('edit-q-answer').value = '0';
+          return;
+        }
+
+        const q = questionBank.find(item => item.id === editId);
+        if (!q) return;
+
+        document.getElementById('editor-form-title').textContent = 'Edit Soal PLSV';
+        document.getElementById('edit-q-id').value = q.id;
+        document.getElementById('edit-q-type').value = q.type || 'PG';
+        document.getElementById('edit-q-diff').value = q.difficulty || 'Mudah';
+        document.getElementById('edit-q-text').value = q.question;
+        updateEditorTypeUI();
+        if (q.type !== 'BS') {
+          [0, 1, 2, 3].forEach(i => document.getElementById(`edit-opt-${i}`).value = q.options[i] || '');
+        }
+        document.getElementById('edit-q-answer').value = String(q.answerIndex);
+        document.getElementById('edit-q-exp').value = q.explanation || '';
+      }
+
+      // Ekspor & Impor Bank Soal
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJSON() {
+        downloadFile(JSON.stringify(questionBank, null, 2), 'bank_soal_plsv.json', 'application/json');
+        showToast('Bank soal berhasil diekspor ke JSON.', 'success');
+      }
+
+      function exportCSV() {
+        const headers = ['id', 'type', 'difficulty', 'question', 'optA', 'optB', 'optC', 'optD', 'answerIndex', 'explanation'];
+        const rows = questionBank.map(q => [
+          q.id, q.type, q.difficulty, q.question,
+          q.options[0] || '', q.options[1] || '', q.options[2] || '', q.options[3] || '',
+          q.answerIndex, q.explanation || ''
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
+        downloadFile([headers.join(','), ...rows].join('\n'), 'bank_soal_plsv.csv', 'text/csv;charset=utf-8;');
+        showToast('Bank soal berhasil diekspor ke CSV.', 'success');
+      }
+
+      /* ===============================================================
+         10. MODAL KONFIRMASI KUSTOM & UTILITAS UMUM
+         =============================================================== */
+      let confirmCallback = null;
+      function openConfirm(title, desc, onOk) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-desc').textContent = desc;
+        confirmCallback = onOk;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+
+      function escapeHTML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* ===============================================================
+         11. PENDAFTARAN EVENT LISTENER & INISIALISASI
+         =============================================================== */
+      function bindEvents() {
+        // Lempar Dadu
+        document.getElementById('btn-roll').addEventListener('click', handleRollDice);
+
+        // Lanjutkan setelah membaca pembahasan soal
+        document.getElementById('btn-question-continue').addEventListener('click', handleQuestionContinue);
+
+        // Toggle Tujuan Pembelajaran
+        document.getElementById('btn-toggle-objective').addEventListener('click', () => {
+          const obj = document.getElementById('info-objective');
+          obj.classList.toggle('hidden');
+        });
+
+        // Filter kesulitan
+        document.getElementById('difficulty-filter').addEventListener('change', updateGameUI);
+
+        // Suara Mute / Unmute
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          gameState.soundEnabled = !gameState.soundEnabled;
+          document.getElementById('sound-icon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+          document.getElementById('sound-label').textContent = gameState.soundEnabled ? 'Suara' : 'Bisukan';
+          showToast(gameState.soundEnabled ? 'Efek suara diaktifkan.' : 'Efek suara dimatikan.', 'info');
+        });
+
+        // Jeda & Lanjutkan
+        const togglePause = () => {
+          if (gameState.phase === 'FINISHED' || gameState.phase === 'QUESTION' || gameState.phase === 'MOVING') return;
+          if (gameState.phase === 'PAUSED') {
+            gameState.phase = gameState.pausedFromPhase || 'IDLE';
+            document.getElementById('pause-overlay').classList.add('hidden');
+            document.getElementById('pause-icon').textContent = '⏸️';
+            document.getElementById('pause-label').textContent = 'Jeda';
+          } else {
+            gameState.pausedFromPhase = gameState.phase;
+            gameState.phase = 'PAUSED';
+            document.getElementById('pause-overlay').classList.remove('hidden');
+            document.getElementById('pause-icon').textContent = '▶️';
+            document.getElementById('pause-label').textContent = 'Lanjut';
+          }
+          updateGameUI();
+        };
+        document.getElementById('btn-pause').addEventListener('click', togglePause);
+        document.getElementById('btn-resume-overlay').addEventListener('click', togglePause);
+
+        // Mulai Ulang (dengan Konfirmasi)
+        document.getElementById('btn-restart').addEventListener('click', () => {
+          openConfirm(
+            'Mulai Ulang Permainan?',
+            'Posisi kedua pion dan skor saat ini akan dikembalikan ke Kotak 1. Pengaturan guru & bank soal tetap aman.',
+            resetGame
+          );
+        });
+
+        // Rekap & Kemenangan
+        document.getElementById('btn-recap').addEventListener('click', () => openRecapModal(false));
+        document.getElementById('btn-victory-board').addEventListener('click', () => {
+          document.getElementById('modal-victory').classList.add('hidden');
+        });
+        document.getElementById('btn-victory-replay').addEventListener('click', resetGame);
+
+        // Konfirmasi Modal
+        document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+          document.getElementById('modal-confirm').classList.add('hidden');
+          confirmCallback = null;
+        });
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          document.getElementById('modal-confirm').classList.add('hidden');
+          if (typeof confirmCallback === 'function') confirmCallback();
+          confirmCallback = null;
+        });
+
+        // Panduan Modal
+        document.getElementById('btn-guide').addEventListener('click', () => {
+          document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+          document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Pengaturan Guru Modal & Tabs
+        document.getElementById('btn-teacher').addEventListener('click', openTeacherModal);
+        document.getElementById('btn-close-teacher').addEventListener('click', () => {
+          document.getElementById('modal-teacher').classList.add('hidden');
+        });
+
+        const tabGen = document.getElementById('tab-btn-general');
+        const tabBank = document.getElementById('tab-btn-bank');
+        const formGen = document.getElementById('form-teacher-general');
+        const panelBank = document.getElementById('panel-teacher-bank');
+
+        tabGen.addEventListener('click', () => {
+          formGen.classList.remove('hidden');
+          panelBank.classList.add('hidden');
+          tabGen.className = 'px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl bg-purple-600/30 text-cyan-200 border-t border-x border-purple-400/40';
+          tabBank.className = 'px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl text-slate-400 hover:text-white';
+        });
+        tabBank.addEventListener('click', () => {
+          formGen.classList.add('hidden');
+          panelBank.classList.remove('hidden');
+          tabBank.className = 'px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl bg-purple-600/30 text-cyan-200 border-t border-x border-purple-400/40';
+          tabGen.className = 'px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl text-slate-400 hover:text-white';
+        });
+
+        // Simpan Pengaturan Umum
+        formGen.addEventListener('submit', (e) => {
+          e.preventDefault();
+          config = {
+            ...config,
+            title: document.getElementById('cfg-title').value.trim() || DEFAULT_CONFIG.title,
+            level: document.getElementById('cfg-level').value.trim() || DEFAULT_CONFIG.level,
+            subject: document.getElementById('cfg-subject').value.trim() || DEFAULT_CONFIG.subject,
+            topic: document.getElementById('cfg-topic').value.trim() || DEFAULT_CONFIG.topic,
+            objective: document.getElementById('cfg-objective').value.trim() || DEFAULT_CONFIG.objective,
+            extraRules: document.getElementById('cfg-rules').value.trim(),
+            team0Name: document.getElementById('cfg-team0-name').value.trim() || DEFAULT_CONFIG.team0Name,
+            team0Icon: selectedIcon0,
+            team1Name: document.getElementById('cfg-team1-name').value.trim() || DEFAULT_CONFIG.team1Name,
+            team1Icon: selectedIcon1,
+            timerSeconds: Number(document.getElementById('cfg-timer').value) || 0,
+            shuffleQuestions: document.getElementById('cfg-shuffle-q').checked,
+            shuffleOptions: document.getElementById('cfg-shuffle-opt').checked
+          };
+          saveConfig();
+          syncConfigToUI();
+          showToast('Pengaturan guru berhasil disimpan!', 'success');
+        });
+
+        document.getElementById('btn-reset-default-cfg').addEventListener('click', () => {
+          config = { ...DEFAULT_CONFIG };
+          saveConfig();
+          openTeacherModal();
+          syncConfigToUI();
+          showToast('Pengaturan dikembalikan ke bawaan PLSV.', 'info');
+        });
+
+        // CRUD Bank Soal
+        document.getElementById('btn-add-question-toggle').addEventListener('click', () => openQuestionEditor(null));
+        document.getElementById('btn-cancel-q-edit').addEventListener('click', () => {
+          document.getElementById('form-question-editor').classList.add('hidden');
+        });
+        document.getElementById('edit-q-type').addEventListener('change', updateEditorTypeUI);
+
+        document.getElementById('form-question-editor').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('edit-q-id').value || `plsv-${Date.now()}`;
+          const type = document.getElementById('edit-q-type').value;
+          const difficulty = document.getElementById('edit-q-diff').value;
+          const question = document.getElementById('edit-q-text').value.trim();
+          const explanation = document.getElementById('edit-q-exp').value.trim();
+          const answerIndex = Number(document.getElementById('edit-q-answer').value);
+
+          let options;
+          if (type === 'BS') {
+            options = ['Benar', 'Salah'];
+          } else {
+            options = [0, 1, 2, 3].map(i => document.getElementById(`edit-opt-${i}`).value.trim());
+            if (options.some(o => !o)) {
+              showToast('Semua pilihan A, B, C, dan D wajib diisi untuk Pilihan Ganda.', 'warning');
+              return;
+            }
+          }
+
+          if (!question) {
+            showToast('Pertanyaan tidak boleh kosong.', 'warning');
+            return;
+          }
+
+          const newObj = { id, type, difficulty, question, options, answerIndex, explanation };
+          const existingIdx = questionBank.findIndex(item => item.id === id);
+          if (existingIdx >= 0) {
+            questionBank[existingIdx] = newObj;
+            showToast('Soal PLSV berhasil diperbarui!', 'success');
+          } else {
+            questionBank.unshift(newObj);
+            showToast('Soal PLSV baru berhasil ditambahkan!', 'success');
+          }
+
+          saveQuestionBank();
+          document.getElementById('form-question-editor').classList.add('hidden');
+          renderQuestionBankList();
+          updateGameUI();
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+        document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+        document.getElementById('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const imported = JSON.parse(ev.target.result);
+              if (!Array.isArray(imported) || imported.length === 0) {
+                throw new Error('Format JSON harus berupa array soal.');
+              }
+              const validItems = imported.filter(q =>
+                q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length >= 2 &&
+                typeof q.answerIndex === 'number'
+              );
+              if (validItems.length === 0) {
+                throw new Error('Tidak ditemukan soal yang valid dalam berkas.');
+              }
+              questionBank = validItems.map((q, idx) => ({
+                id: q.id || `imp-${Date.now()}-${idx}`,
+                type: q.type === 'BS' ? 'BS' : 'PG',
+                difficulty: ['Mudah', 'Sedang', 'Sulit'].includes(q.difficulty) ? q.difficulty : 'Sedang',
+                question: q.question,
+                options: q.options,
+                answerIndex: q.answerIndex,
+                explanation: q.explanation || ''
+              }));
+              saveQuestionBank();
+              renderQuestionBankList();
+              updateGameUI();
+              showToast(`Berhasil mengimpor ${questionBank.length} soal PLSV!`, 'success');
+            } catch (err) {
+              showToast(`Gagal impor JSON: ${err.message}`, 'error');
+            }
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('btn-reset-bank').addEventListener('click', () => {
+          openConfirm(
+            'Reset Bank Soal ke Bawaan?',
+            'Seluruh soal saat ini akan diganti dengan 15 soal PLSV bawaan aplikasi.',
+            () => {
+              questionBank = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+              saveQuestionBank();
+              renderQuestionBankList();
+              updateGameUI();
+              showToast('Bank soal dikembalikan ke 15 soal PLSV bawaan.', 'info');
+            }
+          );
+        });
+      }
+
+      // Inisialisasi saat halaman dimuat
+      window.addEventListener('load', () => {
+        renderBoard();
+        renderDiceFace(1);
+        syncConfigToUI();
+        bindEvents();
+      });
+    })();
+  </script>
+</body>
+</html>
